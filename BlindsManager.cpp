@@ -13,10 +13,19 @@ void BlindsManager::begin() {
 void BlindsManager::writeHardwarePins(bool powerActive, bool directionUp) {
     // Power: LOW = przekaźnik załączony, HIGH = rozłączony (bezpieczny)
     // Direction: LOW = GÓRA, HIGH = DÓŁ
-    digitalWrite(_pinDirection, directionUp ? LOW : HIGH);
-    delay(50); // Sprzętowy interlock czasowy
-    digitalWrite(_pinPower, powerActive ? LOW : HIGH);
+    if (powerActive) {
+        // WŁĄCZANIE: Najpierw bezpieczny wybór kierunku, potem interlock 50 ms, na końcu zasilanie
+        digitalWrite(_pinDirection, directionUp ? LOW : HIGH);
+        delay(50);
+        digitalWrite(_pinPower, LOW);
+    } else {
+        // WYŁĄCZANIE (STOP): Najpierw natychmiastowe odcięcie zasilania cewki, potem bezpieczny reset kierunku!
+        digitalWrite(_pinPower, HIGH);
+        delay(50);
+        digitalWrite(_pinDirection, HIGH);
+    }
 }
+
 
 void BlindsManager::moveUp() {
     if (isMoving()) stop();
