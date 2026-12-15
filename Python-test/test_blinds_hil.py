@@ -50,14 +50,19 @@ class Esp32BlindSim:
         self.direction_switched_under_load = False  # Detektor błędu interlocka!
 
     def write_hardware_pins(self, power_active: bool, direction_up: bool):
-        # W C++: najpierw digitalWrite(_pinDirection), potem delay(50), potem digitalWrite(_pinPower)
-        if self.relay_pwr_active and (self.relay_dir_up != direction_up):
-            # Przekaźnik kierunku przełączył się, gdy zasilanie cewki było jeszcze włączone!
-            self.direction_switched_under_load = True
+        if power_active:
+            # WŁĄCZANIE: Najpierw bezpieczny wybór kierunku, potem interlock 50 ms, na końcu zasilanie
+            if self.relay_pwr_active and (self.relay_dir_up != direction_up):
+                self.direction_switched_under_load = True
+            self.relay_dir_up = direction_up
+            self.clock.advance(50)
+            self.relay_pwr_active = True
+        else:
+            # WYŁĄCZANIE (STOP): Najpierw natychmiastowe odcięcie zasilania cewki, potem bezpieczny reset kierunku!
+            self.relay_pwr_active = False
+            self.clock.advance(50)
+            self.relay_dir_up = direction_up
 
-        self.relay_dir_up = direction_up
-        self.clock.advance(50)  # Sprzętowy interlock 50 ms
-        self.relay_pwr_active = power_active
 
     def is_moving(self) -> bool:
         return self.state != BlindState.STOPPED
