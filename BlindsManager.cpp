@@ -26,7 +26,6 @@ void BlindsManager::writeHardwarePins(bool powerActive, bool directionUp) {
     }
 }
 
-
 void BlindsManager::moveUp() {
     if (isMoving()) stop();
 
@@ -48,16 +47,16 @@ void BlindsManager::moveDown() {
 }
 
 void BlindsManager::stopPulse() {
-    // Odcinamy zasilanie cewki przekaźnika (0 prądu z USB)
-    digitalWrite(_pinPower, HIGH);
-    Serial.printf("[Roleta %d] Impuls 1s zakończony. Przekaźnik rozłączony. Ruch w tle.\n", _id);
+    // Odcinamy najpierw zasilanie cewki, a po 50 ms resetujemy kierunek (0 mA z USB na obu cewkach)
+    writeHardwarePins(false, false);
+    Serial.printf("[Roleta %d] Impuls 1s zakończony. Przekaźniki rozłączone. Ruch w tle.\n", _id);
 }
 
 void BlindsManager::stop() {
     if (_state == BlindState::STOPPED) return;
 
+    update(); // Ostatnie dokładne doliczenie pozycji przed opóźnieniem 50 ms na przekaźnikach
     writeHardwarePins(false, false); // Fizyczny reset wyjść
-    update(); // Ostatnie doliczenie pozycji przed zatrzymaniem
     _state = BlindState::STOPPED;
 
     Serial.printf("[Roleta %d] Zatrzymano ostatecznie na pozycji: %d%%\n", _id, _currentPositionPct);
@@ -75,7 +74,7 @@ void BlindsManager::update() {
     if (!_isCalibrating && (now - _movementStartTime >= _moveTimeMs)) {
         if (_state == BlindState::MOVING_UP) _exactPosition = 100.0f;
         if (_state == BlindState::MOVING_DOWN) _exactPosition = 0.0f;
-        
+
         _state = BlindState::STOPPED;
         writeHardwarePins(false, false);
         _currentPositionPct = static_cast<uint32_t>(_exactPosition);
@@ -84,7 +83,7 @@ void BlindsManager::update() {
         return;
     }
 
-    // 2. Matematyka wyliczania pozycji delty (Twoje precyzyjne serce na float)
+    // 2. Matematyka wyliczania pozycji delty (precyzyjne serce na float)
     float deltaPercent = (static_cast<float>(deltaTime) / static_cast<float>(_moveTimeMs)) * 100.0f;
 
     if (_state == BlindState::MOVING_UP) {
